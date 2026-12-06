@@ -66,7 +66,7 @@ iPhone does not let any app read your text messages, whether it is a web app or 
 6. If your bank writes in Arabic, make a second automation that uses **Message Contains** `ر.ع`.
 
 **Importing**
-- Open Baisa → **Transactions** → **SMS** → **Open inbox file** → *iCloud Drive › Shortcuts › Baisa › inbox.txt*.
+- On the **Home** screen, tap **Sync bank SMS** → pick *iCloud Drive › Shortcuts › Baisa › inbox.txt*. (Also available under Transactions → Import → Open inbox file.) If there's nothing new, Baisa says “All caught up”.
 - Baisa lists the transactions it found. For each one it shows the amount, currency, shop, date, expense or income, and a suggested category. Tap an amount to switch expense ↔ income, change a category if needed, then tap **Import**.
 - Messages you already imported are skipped automatically, so importing the same file again is safe. Delete `inbox.txt` in Files now and then to keep it small.
 - **Quick alternative without the automation:** copy one or more bank messages, then tap **SMS → Paste → Read messages**.

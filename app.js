@@ -2,7 +2,7 @@
    Plain JavaScript, no frameworks, no network required. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
   const C = self.Calc, DB = self.DB, Charts = self.Charts, I18N = self.I18N, SMS = self.SMS, STATEMENT = self.STATEMENT;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
@@ -380,6 +380,10 @@
         <div><span class="dot exp"></span><small>${esc(t('expenses'))}</small><b>${moneyH(ms.expense, null, true)}</b></div>
         <div><span class="dot sav"></span><small>${esc(t('monthlySavings'))}</small><b class="${ms.net < 0 ? 'neg' : ''}">${moneyH(ms.net, null, true)}</b></div>
       </div></section>`;
+    const ls = S.settings.lastSmsImport;
+    out += `<div class="sync-row"><label class="sync-btn">${ic('sms')}<span class="grow"><b>${esc(t('syncSms'))}</b><small>${ls ? esc(t('lastSync', { when: dfmt(ls.slice(0, 10), { day: 'numeric', month: 'short' }) + ' ' + new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(ls)) })) : esc(t('syncHint'))}</small></span>${ic('chevR', 'flip muted')}
+      <input type="file" accept=".txt,text/plain" data-chg="smsFile" hidden></label>
+      <button class="sync-more" data-act="openSms" aria-label="${esc(t('importSms'))}">${ic('receipt')}</button></div>`;
 
     if (cur) {
       const ws = C.weekStart(td, S.settings.weekStart);
@@ -1521,7 +1525,15 @@
       else S.settings.credId = null;
       await saveSettings();
     },
-    smsFile: async (el) => { const f = el.files && el.files[0]; el.value = ''; if (!f) return; const txt = await f.text(); smsRead(txt); },
+    smsFile: async (el) => {
+      const f = el.files && el.files[0]; el.value = ''; if (!f) return;
+      const txt = await f.text();
+      const fresh = SMS.parseMany(txt, { today: C.today() }).filter((p) => !S.txs.some((x) => x.smsHash === p.hash));
+      if (!STATEMENT.looksLikeStatement(txt) && SMS.parseMany(txt, { today: C.today() }).length && !fresh.length) {
+        S.settings.lastSmsImport = new Date().toISOString(); await saveSettings(); rerender(); return toast(t('upToDate'));
+      }
+      smsRead(txt);
+    },
     smsInc: (el) => { F.sms[Number(el.dataset.i)].include = el.checked; const b = $('[data-act=smsImport]', topSheet()); const n = F.sms.filter((x) => x.include).length; b.disabled = !n; b.textContent = t('importN', { n: num(n) }); },
     smsCat: (el) => {
       const x = F.sms[Number(el.dataset.i)]; x.cat = el.value; x.picked = true;

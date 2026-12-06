@@ -325,3 +325,10 @@ details.how ol { margin: 12px 0 0; padding-inline-start: 20px; font-size: 14px; 
 .flag { color: var(--warn) !important; white-space: normal !important; }
 .stmt-sum b { font-size: 15px; } .stmt-sum div { margin-top: 3px; }
 .stmt-btn { margin-top: 4px; }
+
+/* Home sync button */
+.sync-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.sync-btn { flex: 1; display: flex; align-items: center; gap: 12px; background: rgba(227,184,103,.13); color: var(--accent); border-radius: 18px; padding: 13px 16px; cursor: pointer; border: .5px solid rgba(227,184,103,.25); }
+.sync-btn:active { opacity: .75; }
+.sync-btn b { display: block; font-size: 16px; } .sync-btn small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.sync-more { width: 58px; border-radius: 18px; background: var(--card); border: .5px solid var(--line); display: grid; place-items: center; color: var(--accent); }

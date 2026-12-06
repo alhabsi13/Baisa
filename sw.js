@@ -1,6 +1,6 @@
 /* Baisa service worker — caches the app so it opens with no connection.
    Bump VERSION whenever you change any app file so phones pick up the update. */
-const VERSION = 'baisa-v1.2.0';
+const VERSION = 'baisa-v1.3.0';
 const ASSETS = ['./', 'index.html', 'styles.css', 'calc.js', 'db.js', 'i18n.js', 'charts.js', 'sms.js', 'statement.js', 'app.js', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
