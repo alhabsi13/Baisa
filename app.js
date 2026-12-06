@@ -2,8 +2,8 @@
    Plain JavaScript, no frameworks, no network required. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.0.0';
-  const C = self.Calc, DB = self.DB, Charts = self.Charts, I18N = self.I18N;
+  const APP_VERSION = '1.2.0';
+  const C = self.Calc, DB = self.DB, Charts = self.Charts, I18N = self.I18N, SMS = self.SMS, STATEMENT = self.STATEMENT;
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -107,6 +107,7 @@
     check: '<path d="m5 12 5 5L20 7"/>', receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+    sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
     swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
   };
   const ic = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -471,7 +472,7 @@
       if (f.cat !== 'all' && x.categoryId !== f.cat) return false;
       if (x.date < from || x.date > to) return false;
       if (q) {
-        const hay = [x.description, x.note, catLabel(catOf(x.categoryId)), String(x.amount), x.currency].join(' ').toLowerCase();
+        const hay = [x.description, x.note, x.merchant, catLabel(catOf(x.categoryId)), String(x.amount), x.currency].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -479,7 +480,7 @@
   }
   function txRow(x) {
     const c = catOf(x.categoryId);
-    const sub = [x.description ? catLabel(c) : '', x.note, x.recurringId ? '↻' : ''].filter(Boolean).join(' · ');
+    const sub = [x.description ? catLabel(c) : '', x.note, x.recurringId ? '↻' : '', x.source === 'sms' ? 'SMS' : x.source === 'statement' ? t('statement') : ''].filter(Boolean).join(' · ');
     return `<div class="li tap" data-act="editTx" data-id="${x.id}">${catBubble(c)}<div class="li-main"><b>${esc(x.description || catLabel(c))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
       <div class="li-end">${signed(x)}${x.currency !== S.settings.base ? `<small><bdi>${esc(money(x.amount, x.currency))}</bdi></small>` : ''}${x.receiptId ? `<small>${ic('receipt', 'tiny')}</small>` : ''}</div></div>`;
   }
@@ -503,7 +504,7 @@
   }
   VIEWS.transactions = function () {
     const f = S.ui.tx;
-    let out = header(t('transactions'));
+    let out = header(t('transactions'), `<button class="chip accent-chip" data-act="openSms">${ic('sms')} ${esc(t('importSmsShort'))}</button>`);
     out += `<div class="seg">${['history', 'recurring'].map((s) => `<button class="${S.ui.txSeg === s ? 'on' : ''}" data-act="txSeg" data-s="${s}">${esc(t(s))}</button>`).join('')}</div>`;
     if (S.ui.txSeg === 'recurring') return out + recurringHTML();
     const cats = S.categories.filter((c) => f.type === 'all' || c.type === f.type);
@@ -644,6 +645,7 @@
       <div class="set-row tap" data-act="backup">${ic('download')}<div class="grow"><span>${esc(t('backupNow'))}</span><small>${s.lastBackup ? esc(t('lastBackup', { date: dfmt(s.lastBackup.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }) })) : esc(t('neverBackedUp'))}</small></div></div>
       ${row('camera', t('includeReceipts'), tog('includeReceipts', s.includeReceipts))}
       <label class="set-row tap">${ic('upload')}<div class="grow"><span>${esc(t('restore'))}</span></div><input type="file" accept="application/json,.json" data-chg="restoreFile" hidden></label>
+      <div class="set-row tap" data-act="openSms">${ic('sms')}<div class="grow"><span>${esc(t('importSms'))}</span><small>${s.lastSmsImport ? esc(t('lastImport', { date: dfmt(s.lastSmsImport.slice(0, 10), { day: 'numeric', month: 'short' }) })) : ''}</small></div>${ic('chevR', 'flip muted')}</div>
       <div class="set-row tap" data-act="exportCSV">${ic('list')}<div class="grow"><span>${esc(t('exportCsv'))}</span></div></div>
       <div class="set-row" id="storageRow">${ic('shield')}<div class="grow"><span>${esc(t('storage'))}</span><small id="storageInfo">…</small></div></div>
       <div class="set-row tap danger" data-act="eraseAll">${ic('trash')}<div class="grow"><span>${esc(t('eraseAll'))}</span></div></div></div>`;
@@ -1020,6 +1022,139 @@
   }
 
   // =====================================================================
+  // BANK SMS IMPORT
+  // =====================================================================
+  function learnedCategories() {
+    const map = new Map();
+    S.txs.slice().sort((a, b) => (a.updatedAt < b.updatedAt ? -1 : 1)).forEach((x) => {
+      const key = x.merchant ? SMS.merchantKey(x.merchant) : null;
+      if (key && S.catMap.has(x.categoryId)) map.set(x.type + '|' + key, x.categoryId);
+    });
+    return map;
+  }
+  function smsInputHTML() {
+    const steps = t('shortcutSteps').split('\n');
+    return `${sheetHead(t('importSms'))}<p class="hint">${esc(t('importSmsHint'))}</p>
+      <label class="btn primary wide stmt-btn">${ic('receipt')} ${esc(t('openStatement'))}<input type="file" accept=".pdf,.csv,application/pdf,text/csv,text/comma-separated-values" data-chg="stmtFile" hidden></label>
+      <p class="hint">${esc(t('statementHint'))}</p>
+      <h4 class="sec">${esc(t('smsSection'))}</h4>
+      <div class="btn-row"><button class="btn ghost" data-act="smsPaste">${ic('list')} ${esc(t('pasteClipboard'))}</button>
+        <label class="btn ghost">${ic('upload')} ${esc(t('openInbox'))}<input type="file" accept=".txt,text/plain" data-chg="smsFile" hidden></label></div>
+      <textarea id="smsText" class="sms-text" rows="7" placeholder="${esc(t('smsPh'))}"></textarea>
+      <button class="btn primary wide" data-act="smsRead">${esc(t('readMessages'))}</button>
+      <details class="card pad how"><summary>${ic('repeat')} ${esc(t('setupShortcut'))}</summary><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol><p class="hint">${esc(t('shortcutNote'))}</p></details>`;
+  }
+  function smsReviewHTML() {
+    const items = F.sms;
+    const n = items.filter((x) => x.include).length;
+    const row = (x, i) => {
+      const p = x.p, cats = S.categories.filter((c) => c.type === p.type && !c.archived);
+      return `<div class="li sms-item ${x.dup ? 'dim' : ''}">
+        <label class="tick"><input type="checkbox" data-chg="smsInc" data-i="${i}" ${x.include ? 'checked' : ''} ${x.dup ? 'disabled' : ''}><i></i></label>
+        <div class="li-main"><b>${esc(p.label || p.merchant || (p.type === 'income' ? t('income') : t('expense')))}</b>
+          <small>${esc(dfmt(p.date, { day: 'numeric', month: 'short', year: 'numeric' }))}${x.dup ? ' · ' + esc(t('alreadyImported')) : ''}${x.noRate ? ' · ' + esc(t('rateMissing', { cur: p.currency })) : ''}</small>
+          ${x.flag ? `<small class="flag">${esc(x.flag)}</small>` : ''}
+          <label class="select-inline left"><select data-chg="smsCat" data-i="${i}" ${x.dup ? 'disabled' : ''}>${cats.map((c) => `<option value="${c.id}" ${c.id === x.cat ? 'selected' : ''}>${esc(c.icon + ' ' + catLabel(c))}</option>`).join('')}</select>${ic('chevD')}</label></div>
+        <button class="amt-btn" data-act="smsFlip" data-i="${i}" ${x.dup ? 'disabled' : ''}><bdi class="amt ${p.type}">${p.type === 'expense' ? '−' : '+'}${esc(money(p.amount, p.currency))}</bdi><small>${ic('swap', 'tiny')}</small></button></div>`;
+    };
+    const st = F.stmt;
+    const fresh = items.filter((x) => !x.dup && !x.noRate);
+    const summary = st ? `<div class="card pad small stmt-sum"><b>${esc(st.info.bank || t('statement'))}</b>${st.info.from ? ` · <bdi>${esc(dfmt(st.info.from, { day: 'numeric', month: 'short' }))} – ${esc(dfmt(st.info.to, { day: 'numeric', month: 'short', year: 'numeric' }))}</bdi>` : ''}
+        <div class="muted">${esc(t('stmtCounts', { n: num(items.length), i: num(items.filter((x) => x.p.type === 'income').length), e: num(items.filter((x) => x.p.type === 'expense').length) }))}</div>
+        ${st.check ? `<div class="${st.check.mismatches ? 'neg' : 'pos'}">${esc(st.check.mismatches ? t('balanceMismatch', { n: num(st.check.mismatches) }) : t('balanceOk', { n: num(st.check.checked) }))}</div>` : ''}</div>` : '';
+    return `${sheetHead(t('importSms'))}${summary}<div class="row-sb small"><span class="muted">${esc(t('foundN', { n: num(items.length) }))}</span>
+      ${fresh.length > 1 ? `<button class="link small" data-act="smsAll">${esc(fresh.every((x) => x.include) ? t('selectNone') : t('selectAll'))}</button>` : ''}</div>
+      <div class="card list">${items.map(row).join('')}</div>
+      <p class="hint">${esc(t('smsReviewHint'))}</p>
+      <button class="btn primary wide" data-act="smsImport" ${n ? '' : 'disabled'}>${esc(t('importN', { n: num(n) }))}</button>
+      <button class="btn ghost wide" data-act="smsBack">${esc(t('cancel'))}</button>`;
+  }
+  function smsRead(text) {
+    if (STATEMENT.looksLikeStatement(text)) return reviewStatement(STATEMENT.parseText(text, { currency: S.settings.base }), text);
+    const parsed = SMS.parseMany(text, { today: C.today(), defaultCurrency: S.settings.base });
+    if (!parsed.length) return toast(t('noneFound'));
+    reviewParsed(parsed, { source: 'sms', text });
+  }
+  function reviewStatement(res, text) {
+    if (!res.rows.length) return toast(t('noStatementRows'));
+    reviewParsed(res.rows, { source: 'statement', text: text || '', stmt: res });
+  }
+  function reviewParsed(parsed, ctx) {
+    const have = new Set(S.txs.flatMap((x) => [x.smsHash, x.importHash]).filter(Boolean));
+    const learned = learnedCategories();
+    const used = new Set();
+    const findSimilar = (p, rate) => S.txs.find((x) => !used.has(x.id) && x.type === p.type && x.source !== ctx.source && Math.abs(x.baseAmount - C.round(p.amount * rate, 3)) < 0.0015 && Math.abs(C.daysBetween(x.date, p.date)) <= 2);
+    $('#toast').classList.remove('show');
+    const kindLabel = (p) => p.merchant || (p.kind === 'p2p-in' ? t('transferIn') : p.kind === 'cash-in' ? t('cashDeposit') : p.kind === 'atm' ? t('atmCash') : p.hint === 'salary' ? (dict().cat.salary) : '');
+    parsed.forEach((p) => { p.label = kindLabel(p); });
+    F = { kind: 'sms', source: ctx.source, text: ctx.text, stmt: ctx.stmt || null, sms: parsed.map((p) => {
+      const learnedId = p.merchant ? learned.get(p.type + '|' + SMS.merchantKey(p.merchant)) : null;
+      const guessId = S.space.id + ':' + SMS.guessCategory(p);
+      const cat = learnedId || (S.catMap.has(guessId) ? guessId : S.space.id + ':' + (p.type === 'income' ? 'otherIn' : 'other'));
+      const rate = p.currency === S.settings.base ? 1 : rateOf(p.currency) || DEFAULT_RATES[p.currency] || null;
+      const dup = have.has(p.hash);
+      let flag = '', include = !dup && !!rate;
+      if (!dup && p.own) { flag = t('ownTransfer'); include = false; }
+      const sim = !dup && rate ? findSimilar(p, rate) : null;
+      if (sim) { used.add(sim.id); flag = t('maybeDup', { what: sim.description || catLabel(catOf(sim.categoryId)) }); include = false; }
+      return { p, cat, rate, dup, noRate: !rate, include, flag };
+    }).sort((a, b) => (a.p.date < b.p.date ? 1 : a.p.date > b.p.date ? -1 : 0)) };
+    if (!sheets.length) openSheet(smsReviewHTML(), { tall: true }); else setSheetBody(smsReviewHTML());
+    $('.sheet-body', topSheet()).scrollTop = 0;
+  }
+  let pdfjsLib = null;
+  async function readPdf(file, password) {
+    if (!pdfjsLib) { pdfjsLib = await import('./pdf.min.mjs'); pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', location.href).href; }
+    const task = pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+    const doc = await task.promise;
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const tc = await (await doc.getPage(i)).getTextContent();
+      pages.push(tc.items.filter((it) => it.str && it.str.trim()).map((it) => ({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width })));
+    }
+    try { await task.destroy(); } catch (e) { /* ignore */ }
+    return pages;
+  }
+  async function importStatementFile(file) {
+    toast(t('readingStatement'));
+    try {
+      if (/\.csv$/i.test(file.name) || /csv/.test(file.type)) return reviewStatement(STATEMENT.parseCSV(await file.text(), { currency: S.settings.base }));
+      let pages, password;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try { pages = await readPdf(file, password); break; }
+        catch (e) {
+          if (e && e.name === 'PasswordException') { password = await dialog({ title: t('pdfPassword'), msg: t('pdfPasswordHint'), input: { type: 'password' } }); if (password == null) return; continue; }
+          throw e;
+        }
+      }
+      if (!pages) return;
+      if (!pages.some((p) => p.length)) return toast(t('scannedPdf'));
+      reviewStatement(STATEMENT.parsePdfItems(pages, { currency: null }));
+    } catch (e) { console.error(e); toast(t('statementFailed')); }
+  }
+  async function smsImport() {
+    const now = new Date().toISOString();
+    const chosen = F.sms.filter((x) => x.include && x.rate);
+    const txs = chosen.map((x) => ({
+      id: DB.uid(), spaceId: S.space.id, type: x.p.type, amount: C.round(x.p.amount, C.decimalsFor(x.p.currency)), currency: x.p.currency, rate: x.rate,
+      baseAmount: C.round(x.p.amount * x.rate, 3), categoryId: x.cat, description: x.p.label || x.p.merchant || '', merchant: x.p.merchant || '', note: '',
+      date: x.p.date, receiptId: null, source: F.source || 'sms', createdAt: now, updatedAt: now,
+      [F.source === 'statement' ? 'importHash' : 'smsHash']: x.p.hash
+    }));
+    if (!txs.length) return;
+    for (const x of chosen) if (!S.settings.currencies.includes(x.p.currency)) { S.settings.currencies.push(x.p.currency); if (!S.settings.rates[x.p.currency]) S.settings.rates[x.p.currency] = x.rate; }
+    S.settings.lastSmsImport = now; await saveSettings();
+    await DB.putMany('transactions', txs);
+    S.txs.push(...txs);
+    closeSheet(); S.tab = 'transactions'; S.ui.txSeg = 'history'; render();
+    toast(t('imported', { n: num(txs.length) }), { label: t('undo'), run: async () => {
+      await DB.batch(txs.map((x) => ({ store: 'transactions', del: x.id }))); const ids = new Set(txs.map((x) => x.id)); S.txs = S.txs.filter((x) => !ids.has(x.id)); rerender();
+    } });
+    const last = {}; txs.forEach((x) => { if (x.type === 'expense') last[x.categoryId + x.date.slice(0, 7)] = x; });
+    Object.values(last).forEach((x) => checkBudgetAfterSave(x, null));
+  }
+
+  // =====================================================================
   // BACKUP / RESTORE / CSV
   // =====================================================================
   async function buildBackup(onlySpace) {
@@ -1084,8 +1219,8 @@
     await loadSpace(); applyLang(); applyTheme(); renderTabbar(); render();
   }
   function exportCSV() {
-    const rows = [['Date', 'Type', 'Category', 'Description', 'Note', 'Amount', 'Currency', 'Rate to OMR', 'Amount (OMR)', 'Space', 'Recurring']];
-    S.txs.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((x) => rows.push([x.date, x.type, catLabel(catOf(x.categoryId)), x.description, x.note, x.amount, x.currency, x.rate, x.baseAmount, spaceName(S.space), x.recurringId ? 'yes' : '']));
+    const rows = [['Date', 'Type', 'Category', 'Description', 'Note', 'Amount', 'Currency', 'Rate to OMR', 'Amount (OMR)', 'Space', 'Recurring', 'Source']];
+    S.txs.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((x) => rows.push([x.date, x.type, catLabel(catOf(x.categoryId)), x.description, x.note, x.amount, x.currency, x.rate, x.baseAmount, spaceName(S.space), x.recurringId ? 'yes' : '', x.source || 'manual']));
     saveFile(new Blob(['﻿' + C.toCSV(rows)], { type: 'text/csv;charset=utf-8' }), `baisa-transactions-${C.today()}.csv`);
   }
 
@@ -1226,6 +1361,20 @@
       toast(t('deleted'), { label: t('undo'), run: async () => { await DB.put('recurring', r); S.recurring.push(r); rerender(); } });
     },
     exportICS: () => exportICS(),
+    openSms: () => openSheet(smsInputHTML(), { tall: true }),
+    smsPaste: async () => {
+      try { const txt = await navigator.clipboard.readText(); const ta = $('#smsText'); ta.value = (ta.value ? ta.value + '\n-----\n' : '') + txt; }
+      catch (e) { toast(t('clipboardDenied')); $('#smsText').focus(); }
+    },
+    smsRead: () => smsRead($('#smsText').value),
+    smsBack: () => { setSheetBody(smsInputHTML()); const ta = $('#smsText'); if (ta && F.text) ta.value = F.text; },
+    smsFlip: (el) => {
+      const x = F.sms[Number(el.dataset.i)]; x.p.type = x.p.type === 'expense' ? 'income' : 'expense';
+      x.cat = S.space.id + ':' + SMS.guessCategory(x.p); if (!S.catMap.has(x.cat)) x.cat = S.space.id + ':' + (x.p.type === 'income' ? 'otherIn' : 'other');
+      setSheetBody(smsReviewHTML());
+    },
+    smsImport: () => smsImport(),
+    smsAll: () => { const fresh = F.sms.filter((x) => !x.dup && !x.noRate); const on = !fresh.every((x) => x.include); fresh.forEach((x) => (x.include = on)); const st = $('.sheet-body', topSheet()).scrollTop; setSheetBody(smsReviewHTML()); $('.sheet-body', topSheet()).scrollTop = st; },
     addBudget: () => openBudgetForm(),
     editBudget: (el) => openBudgetForm(S.budgets.find((x) => x.id === el.dataset.id)),
     deleteBudget: async (el) => {
@@ -1372,6 +1521,17 @@
       else S.settings.credId = null;
       await saveSettings();
     },
+    smsFile: async (el) => { const f = el.files && el.files[0]; el.value = ''; if (!f) return; const txt = await f.text(); smsRead(txt); },
+    smsInc: (el) => { F.sms[Number(el.dataset.i)].include = el.checked; const b = $('[data-act=smsImport]', topSheet()); const n = F.sms.filter((x) => x.include).length; b.disabled = !n; b.textContent = t('importN', { n: num(n) }); },
+    smsCat: (el) => {
+      const x = F.sms[Number(el.dataset.i)]; x.cat = el.value; x.picked = true;
+      const key = x.p.merchant ? SMS.merchantKey(x.p.merchant) : null;
+      if (!key) return;
+      let n = 0;
+      F.sms.forEach((y, j) => { if (y !== x && !y.picked && !y.dup && y.p.type === x.p.type && y.p.merchant && SMS.merchantKey(y.p.merchant) === key) { y.cat = el.value; n++; const sel = $(`select[data-chg=smsCat][data-i="${j}"]`, topSheet()); if (sel) sel.value = el.value; } });
+      if (n) toast(t('appliedSame', { n: num(n) }));
+    },
+    stmtFile: async (el) => { const f = el.files && el.files[0]; el.value = ''; if (f) importStatementFile(f); },
     restoreFile: async (el) => { const f = el.files && el.files[0]; el.value = ''; if (f) restoreFrom(f); },
     txPeriod: (el) => { S.ui.tx.period = el.value; rerender(); },
     txCat: (el) => { S.ui.tx.cat = el.value; $('#txList').innerHTML = txListHTML(); },

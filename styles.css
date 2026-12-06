@@ -305,3 +305,23 @@ input.amount { font-variant-numeric: tabular-nums; }
 @media (min-width: 700px) { .cat-grid { grid-template-columns: repeat(6, 1fr); } }
 @media (max-width: 360px) { .big { font-size: 32px; } .hero-row b { font-size: 13.5px; } .keypad { grid-template-columns: repeat(3, 68px); gap: 12px 18px; } .keypad button { width: 68px; height: 68px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* SMS import */
+.accent-chip { background: rgba(227,184,103,.15); color: var(--accent); }
+.sms-text { width: 100%; min-height: 150px; background: var(--card2); border: 1px solid transparent; border-radius: 14px; padding: 12px 14px; font-size: 15px; resize: vertical; outline: 0; }
+.sms-text:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+details.how { margin-top: 14px; } details.how summary { display: flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; list-style: none; color: var(--accent); }
+details.how summary::-webkit-details-marker { display: none; }
+details.how ol { margin: 12px 0 0; padding-inline-start: 20px; font-size: 14px; line-height: 1.5; } details.how li { margin-bottom: 6px; }
+.sms-item { align-items: flex-start; }
+.tick { position: relative; width: 24px; height: 24px; flex: none; margin-top: 8px; }
+.tick input { position: absolute; inset: 0; opacity: 0; margin: 0; z-index: 1; }
+.tick i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--muted); }
+.tick input:checked + i { background: var(--accent); border-color: var(--accent); }
+.tick input:checked + i::after { content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.select-inline.left { justify-content: flex-start; margin-top: 2px; } .select-inline.left select { text-align: start; font-size: 13.5px; max-width: 190px; }
+.amt-btn { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-top: 4px; color: var(--muted); }
+
+.flag { color: var(--warn) !important; white-space: normal !important; }
+.stmt-sum b { font-size: 15px; } .stmt-sum div { margin-top: 3px; }
+.stmt-btn { margin-top: 4px; }
